@@ -24,7 +24,8 @@ function Show-Progress {
     $filled = [math]::Round(($etapa / $total) * 40)
     $empty = 40 - $filled
     $bar = "█" * $filled + "░" * $empty
-    Write-Host "`r  [$bar] $percent% - $label" -NoNewline -ForegroundColor Cyan
+    Write-Host "`n  [$bar] $percent% - $label" -ForegroundColor Cyan
+    Write-Host "  ----------------------------------------`n" -ForegroundColor DarkCyan
 }
 
 function 5psq {
@@ -48,19 +49,19 @@ function 5psq {
     $totalEtapas = 8
     $etapaAtual = 0
 
-    Write-Host ""
-
     # ── Arquivos e pastas ──────────────────────────────────────────
     $etapaAtual++
-    Show-Progress $etapaAtual $totalEtapas "Procurando arquivos..."
+    Show-Progress $etapaAtual $totalEtapas "Procurando arquivos em $caminho..."
     $itens = Get-ChildItem -Path $caminho -Recurse -Force -ErrorAction SilentlyContinue |
              Where-Object { $_.Name -like "*$termo*" }
 
     foreach ($item in $itens) {
         try {
             Remove-Item -Path $item.FullName -Recurse -Force -ErrorAction Stop
+            Write-Host "    [OK] $($item.FullName)" -ForegroundColor Green
             $deletados++
         } catch {
+            Write-Host "    [ERRO] $($item.FullName)" -ForegroundColor Red
             $erros++
         }
     }
@@ -70,7 +71,14 @@ function 5psq {
     Show-Progress $etapaAtual $totalEtapas "Limpando Prefetch..."
     Get-ChildItem "C:\Windows\Prefetch" -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "*$termo*" } | ForEach-Object {
-            try { Remove-Item $_.FullName -Force; $deletados++ } catch { $erros++ }
+            try {
+                Remove-Item $_.FullName -Force
+                Write-Host "    [OK] $($_.FullName)" -ForegroundColor Green
+                $deletados++
+            } catch {
+                Write-Host "    [ERRO] $($_.FullName)" -ForegroundColor Red
+                $erros++
+            }
         }
 
     # ── Temp ───────────────────────────────────────────────────────
@@ -79,7 +87,14 @@ function 5psq {
     @("$env:TEMP", "$env:SystemRoot\Temp") | ForEach-Object {
         Get-ChildItem $_ -Recurse -Force -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like "*$termo*" } | ForEach-Object {
-                try { Remove-Item $_.FullName -Recurse -Force; $deletados++ } catch { $erros++ }
+                try {
+                    Remove-Item $_.FullName -Recurse -Force
+                    Write-Host "    [OK] $($_.FullName)" -ForegroundColor Green
+                    $deletados++
+                } catch {
+                    Write-Host "    [ERRO] $($_.FullName)" -ForegroundColor Red
+                    $erros++
+                }
             }
     }
 
@@ -89,7 +104,14 @@ function 5psq {
     @("$env:APPDATA", "$env:LOCALAPPDATA", "$env:LOCALAPPDATA\..\LocalLow") | ForEach-Object {
         Get-ChildItem $_ -Recurse -Force -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like "*$termo*" } | ForEach-Object {
-                try { Remove-Item $_.FullName -Recurse -Force; $deletados++ } catch { $erros++ }
+                try {
+                    Remove-Item $_.FullName -Recurse -Force
+                    Write-Host "    [OK] $($_.FullName)" -ForegroundColor Green
+                    $deletados++
+                } catch {
+                    Write-Host "    [ERRO] $($_.FullName)" -ForegroundColor Red
+                    $erros++
+                }
             }
     }
 
@@ -98,7 +120,14 @@ function 5psq {
     Show-Progress $etapaAtual $totalEtapas "Limpando Recent..."
     Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent" -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "*$termo*" } | ForEach-Object {
-            try { Remove-Item $_.FullName -Force; $deletados++ } catch { $erros++ }
+            try {
+                Remove-Item $_.FullName -Force
+                Write-Host "    [OK] $($_.FullName)" -ForegroundColor Green
+                $deletados++
+            } catch {
+                Write-Host "    [ERRO] $($_.FullName)" -ForegroundColor Red
+                $erros++
+            }
         }
 
     # ── Windows Logs ───────────────────────────────────────────────
@@ -106,7 +135,14 @@ function 5psq {
     Show-Progress $etapaAtual $totalEtapas "Limpando Windows Logs..."
     Get-ChildItem "C:\Windows\Logs" -Recurse -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -like "*$termo*" } | ForEach-Object {
-            try { Remove-Item $_.FullName -Force; $deletados++ } catch { $erros++ }
+            try {
+                Remove-Item $_.FullName -Force
+                Write-Host "    [OK] $($_.FullName)" -ForegroundColor Green
+                $deletados++
+            } catch {
+                Write-Host "    [ERRO] $($_.FullName)" -ForegroundColor Red
+                $erros++
+            }
         }
 
     # ── Event Viewer ───────────────────────────────────────────────
@@ -119,6 +155,7 @@ function 5psq {
                        Where-Object { $_.Message -like "*$termo*" -or $_.ProviderName -like "*$termo*" }
             if ($eventos) {
                 [System.Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.ClearLog($log.LogName)
+                Write-Host "    [LOG OK] $($log.LogName)" -ForegroundColor Green
                 $deletados++
             }
         } catch {
@@ -134,6 +171,7 @@ function 5psq {
     if (Test-Path $psHistory) {
         $linhas = Get-Content $psHistory | Where-Object { $_ -notlike "*$termo*" }
         $linhas | Set-Content $psHistory
+        Write-Host "    [OK] PowerShell History limpo." -ForegroundColor Green
         $deletados++
     }
 
@@ -151,13 +189,20 @@ function 5psq {
             Get-ChildItem -Path $hive -Recurse -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -like "*$termo*" -or $_.PSChildName -like "*$termo*" } |
                 ForEach-Object {
-                    try { Remove-Item -Path $_.PSPath -Recurse -Force; $deletados++ } catch { $erros++ }
+                    try {
+                        Remove-Item -Path $_.PSPath -Recurse -Force
+                        Write-Host "    [REG OK] $($_.Name)" -ForegroundColor Green
+                        $deletados++
+                    } catch {
+                        Write-Host "    [REG ERRO] $($_.Name)" -ForegroundColor Red
+                        $erros++
+                    }
                 }
         } catch {}
     }
 
     # ── Relatório final ───────────────────────────────────────────
-    Write-Host "`n`n  ========================================" -ForegroundColor DarkCyan
+    Write-Host "`n  ========================================" -ForegroundColor DarkCyan
     Write-Host "   [5psq] Concluido!" -ForegroundColor Cyan
     Write-Host "   Deletados : $deletados" -ForegroundColor Green
     Write-Host "   Erros     : $erros" -ForegroundColor Red
@@ -165,4 +210,3 @@ function 5psq {
 }
 
 5psq
-
