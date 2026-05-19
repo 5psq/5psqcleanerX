@@ -45,7 +45,7 @@ function 5psq {
 
     $deletados = 0
     $erros = 0
-    $totalEtapas = 7
+    $totalEtapas = 8
     $etapaAtual = 0
 
     Write-Host ""
@@ -109,6 +109,23 @@ function 5psq {
             try { Remove-Item $_.FullName -Force; $deletados++ } catch { $erros++ }
         }
 
+    # ── Event Viewer ───────────────────────────────────────────────
+    $etapaAtual++
+    Show-Progress $etapaAtual $totalEtapas "Limpando Event Viewer (pode demorar)..."
+    $logs = Get-WinEvent -ListLog * -ErrorAction SilentlyContinue
+    foreach ($log in $logs) {
+        try {
+            $eventos = Get-WinEvent -LogName $log.LogName -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Message -like "*$termo*" -or $_.ProviderName -like "*$termo*" }
+            if ($eventos) {
+                [System.Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.ClearLog($log.LogName)
+                $deletados++
+            }
+        } catch {
+            $erros++
+        }
+    }
+
     # ── PowerShell History + Regedit ───────────────────────────────
     $etapaAtual++
     Show-Progress $etapaAtual $totalEtapas "Limpando PowerShell History e Regedit..."
@@ -148,3 +165,4 @@ function 5psq {
 }
 
 5psq
+
